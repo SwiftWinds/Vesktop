@@ -103,12 +103,7 @@ export function registerScreenShareHandler() {
         if (choice.audio && process.platform === "win32") {
             // @ts-expect-error loopbackWithoutChrome is real but not documented
             streams.audio = supportsLoopbackWithoutChrome ? "loopbackWithoutChrome" : "loopback";
-        } else if (
-            choice.audio &&
-            supportsMacSystemAudio &&
-            request.audioRequested &&
-            source.id.startsWith("screen:")
-        ) {
+        } else if (choice.audio && supportsMacSystemAudio && request.audioRequested) {
             // @ts-expect-error Electron accepts this device ID on macOS too. Exclude Vesktop so callers don't hear themselves.
             streams.audio = "loopbackWithoutChrome";
         }

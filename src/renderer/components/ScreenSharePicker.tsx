@@ -411,16 +411,13 @@ function StreamSettingsUi({
                                 a much sharper and clearer image.
                             </Paragraph>
                         </div>
-                        {(isWindows || (canShareSystemAudio && source.id.startsWith("screen:"))) && (
+                        {(isWindows || canShareSystemAudio) && (
                             <FormSwitch
                                 title={canShareSystemAudio ? "Share System Audio" : "Stream With Audio"}
-                                description={
-                                    canShareSystemAudio ? "Share sound from other apps on your Mac." : undefined
-                                }
                                 hideBorder
                                 value={settings.audio}
                                 onChange={checked => setSettings(s => ({ ...s, audio: checked }))}
-                                className={cl("audio")}
+                                className={cl("audio", canShareSystemAudio && "system-audio")}
                             />
                         )}
                     </section>
