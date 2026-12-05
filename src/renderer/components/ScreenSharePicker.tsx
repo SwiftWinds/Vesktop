@@ -17,7 +17,7 @@ import {
     RestartIcon,
     Span
 } from "@vencord/types/components";
-import { Logger, useAwaiter, useForceUpdater } from "@vencord/types/utils";
+import { classes, Logger, useAwaiter, useForceUpdater } from "@vencord/types/utils";
 import { onceReady } from "@vencord/types/webpack";
 import {
     closeModal,
@@ -69,6 +69,7 @@ interface Source {
     id: string;
     name: string;
     url: string;
+    canShareApplicationAudio?: boolean;
 }
 
 export let currentSettings: StreamSettings | null = null;
@@ -97,13 +98,14 @@ if (isLinux) {
     });
 }
 
-export function openScreenSharePicker(screens: Source[], skipPicker: boolean) {
+export function openScreenSharePicker(screens: Source[], skipPicker: boolean, canShareMacAudio = false) {
     let didSubmit = false;
     return new Promise<StreamPick>((resolve, reject) => {
         const key = openModal(
             props => (
                 <ModalComponent
                     screens={screens}
+                    canShareMacAudio={canShareMacAudio}
                     modalProps={props}
                     submit={async v => {
                         didSubmit = true;
@@ -318,15 +320,19 @@ function StreamSettingsUi({
     source,
     settings,
     setSettings,
+    canShareMacAudio,
     skipPicker
 }: {
     source: Source;
     settings: StreamSettings;
     setSettings: Dispatch<SetStateAction<StreamSettings>>;
+    canShareMacAudio: boolean;
     skipPicker: boolean;
 }) {
     const Settings = useSettings();
     const qualitySettings = State.store.screenshareQuality!;
+    const showMacAudio = canShareMacAudio && (source.id.startsWith("screen:") || source.canShareApplicationAudio);
+    const macAudioTitle = source.canShareApplicationAudio ? "Share Application Audio" : "Share System Audio";
 
     const [thumb] = useAwaiter(
         () => (skipPicker ? Promise.resolve(source.url) : VesktopNative.capturer.getLargeThumbnail(source.id)),
@@ -408,13 +414,13 @@ function StreamSettingsUi({
                                 a much sharper and clearer image.
                             </Paragraph>
                         </div>
-                        {isWindows && (
+                        {(isWindows || showMacAudio) && (
                             <FormSwitch
-                                title="Stream With Audio"
+                                title={isWindows ? "Stream With Audio" : macAudioTitle}
                                 hideBorder
                                 value={settings.audio}
                                 onChange={checked => setSettings(s => ({ ...s, audio: checked }))}
-                                className={cl("audio")}
+                                className={classes(cl("audio"), showMacAudio && Margins.top8)}
                             />
                         )}
                     </section>
@@ -673,12 +679,14 @@ function AudioSourcePickerLinux({
 
 function ModalComponent({
     screens,
+    canShareMacAudio,
     modalProps,
     submit,
     close,
     skipPicker
 }: {
     screens: Source[];
+    canShareMacAudio: boolean;
     modalProps: any;
     submit: (data: StreamPick) => void;
     close: () => void;
@@ -687,7 +695,7 @@ function ModalComponent({
     const [selected, setSelected] = useState<string | undefined>(skipPicker ? screens[0].id : void 0);
     const [settings, setSettings] = useState<StreamSettings>({
         contentHint: "motion",
-        audio: true,
+        audio: isWindows,
         includeSources: "None"
     });
     useVesktopState().screenshareQuality ??= {
@@ -704,6 +712,11 @@ function ModalComponent({
         close();
     }
 
+    function goBack() {
+        setSelected(undefined);
+        if (canShareMacAudio) setSettings(s => ({ ...s, audio: false }));
+    }
+
     const showGoBack = selected && !skipPicker;
     return (
         <Modal
@@ -714,7 +727,7 @@ function ModalComponent({
                 {
                     text: showGoBack ? "Back" : "Cancel",
                     variant: "secondary",
-                    onClick: () => (showGoBack ? setSelected(void 0) : close())
+                    onClick: showGoBack ? goBack : close
                 },
                 {
                     text: "Go Live",
@@ -730,6 +743,7 @@ function ModalComponent({
                     source={screens.find(s => s.id === selected)!}
                     settings={settings}
                     setSettings={setSettings}
+                    canShareMacAudio={canShareMacAudio}
                     skipPicker={skipPicker}
                 />
             )}

@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { copyFile, rm } from "fs/promises";
+import { execFile } from "child_process";
+import { copyFile, mkdir, rm } from "fs/promises";
+import { promisify } from "util";
 
 import { BuildContext, BuildOptions, context, Plugin } from "esbuild";
 
@@ -127,7 +129,30 @@ async function copyLibVesktop() {
     }
 }
 
+async function buildMacWindowOwners() {
+    if (process.platform !== "darwin") return;
+
+    await mkdir("dist", { recursive: true });
+    await promisify(execFile)("xcrun", [
+        "clang",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.2",
+        "-fobjc-arc",
+        "-framework",
+        "AppKit",
+        "-framework",
+        "CoreGraphics",
+        "src/native/macWindowOwners.m",
+        "-o",
+        "dist/mac-window-owners"
+    ]);
+}
+
 await Promise.all([
+    buildMacWindowOwners(),
     copyVenmic(),
     copyLibVesktop(),
     copyGameDetection(),

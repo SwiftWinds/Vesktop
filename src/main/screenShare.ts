@@ -12,10 +12,15 @@ import { IpcCommands, IpcEvents } from "shared/IpcEvents";
 
 import { IS_WAYLAND } from "./constants";
 import { sendRendererCommand } from "./ipcCommands";
+import { getMacWindowAudioDevices } from "./macWindowAudio";
 import { handle } from "./utils/ipcWrappers";
 import { isDiscordUrl } from "./utils/isDiscordUrl";
 
 const supportsLoopbackWithoutChrome = process.platform === "win32" && Number(release().split(".").pop()) >= 19045;
+const [darwinMajor, darwinMinor] = release().split(".").map(Number);
+// Electron's Core Audio tap requires macOS 14.2 (Darwin 23.2) or newer.
+const supportsMacSystemAudio =
+    process.platform === "darwin" && (darwinMajor > 23 || (darwinMajor === 23 && darwinMinor >= 2));
 
 // Sources shown in the currently open picker. Only serve thumbnails for these,
 // otherwise the renderer could silently take screenshots of any window or screen
@@ -53,10 +58,15 @@ export function registerScreenShareHandler() {
 
         if (!sources) return callback(null);
 
+        const canShareMacAudio = supportsMacSystemAudio && request.audioRequested;
+        const windowAudioDevices = canShareMacAudio
+            ? await getMacWindowAudioDevices(sources.map(source => source.id))
+            : undefined;
         const data = sources.map(({ id, name, thumbnail }) => ({
             id,
             name,
-            url: thumbnail.toDataURL()
+            url: thumbnail.toDataURL(),
+            canShareApplicationAudio: windowAudioDevices?.has(id)
         }));
 
         if (IS_WAYLAND) {
@@ -80,7 +90,8 @@ export function registerScreenShareHandler() {
         pickerSourceIds = new Set(data.map(s => s.id));
         const choice = await sendRendererCommand<StreamPick>(IpcCommands.SCREEN_SHARE_PICKER, {
             screens: data,
-            skipPicker: false
+            skipPicker: false,
+            canShareMacAudio
         }).catch(e => {
             console.error("Error during screenshare picker", e);
             return null;
@@ -98,6 +109,18 @@ export function registerScreenShareHandler() {
         if (choice.audio && process.platform === "win32") {
             // @ts-expect-error loopbackWithoutChrome is real but not documented
             streams.audio = supportsLoopbackWithoutChrome ? "loopbackWithoutChrome" : "loopback";
+        } else if (choice.audio && canShareMacAudio) {
+            if (source.id.startsWith("screen:")) {
+                // @ts-expect-error Electron accepts this device ID on macOS too. Exclude Vesktop so callers don't hear themselves.
+                streams.audio = "loopbackWithoutChrome";
+            } else if (windowAudioDevices?.has(source.id)) {
+                const device = (await getMacWindowAudioDevices([source.id])).get(source.id);
+                // A window can close while the picker is open. Only share the original app's audio.
+                if (device === windowAudioDevices.get(source.id)) {
+                    // @ts-expect-error Electron accepts Chromium applicationLoopback device IDs.
+                    streams.audio = device;
+                }
+            }
         }
 
         callback(streams);
