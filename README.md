@@ -49,6 +49,7 @@ You need to have the following dependencies installed:
 - [Git](https://git-scm.com/downloads)
 - [Node.js](https://nodejs.org/en/download)
 - pnpm: `npm install --global pnpm`
+- macOS builds need the Xcode Command Line Tools (`xcode-select --install`)
 
 Packaging will create builds in the dist/ folder
 

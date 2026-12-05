@@ -55,7 +55,7 @@ onIpcCommand(IpcCommands.NAVIGATE_SETTINGS, () => {
 onIpcCommand(IpcCommands.GET_LANGUAGES, () => navigator.languages);
 
 onIpcCommand(IpcCommands.SCREEN_SHARE_PICKER, data =>
-    openScreenSharePicker(data.screens, data.skipPicker, data.canShareSystemAudio)
+    openScreenSharePicker(data.screens, data.skipPicker, data.canShareMacAudio)
 );
 
 onIpcCommand(IpcCommands.KEYBINDS_TRIGGER, ({ action, pressed }) => handleKeybind(action, pressed));
