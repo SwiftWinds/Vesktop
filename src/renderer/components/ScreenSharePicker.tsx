@@ -17,7 +17,7 @@ import {
     RestartIcon,
     Span
 } from "@vencord/types/components";
-import { Logger, useAwaiter, useForceUpdater } from "@vencord/types/utils";
+import { classes, Logger, useAwaiter, useForceUpdater } from "@vencord/types/utils";
 import { onceReady } from "@vencord/types/webpack";
 import {
     closeModal,
@@ -417,7 +417,7 @@ function StreamSettingsUi({
                                 hideBorder
                                 value={settings.audio}
                                 onChange={checked => setSettings(s => ({ ...s, audio: checked }))}
-                                className={cl("audio", canShareSystemAudio && "system-audio")}
+                                className={classes(cl("audio"), canShareSystemAudio && Margins.top8)}
                             />
                         )}
                     </section>

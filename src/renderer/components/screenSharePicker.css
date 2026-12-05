@@ -140,10 +140,6 @@
     margin-bottom: 0;
 }
 
-.vcd-screen-picker-system-audio {
-    margin-top: 16px;
-}
-
 .vcd-screen-picker-audio-sources {
     display: flex;
     gap: 1em;
